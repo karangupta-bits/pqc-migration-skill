@@ -144,17 +144,22 @@ def install_for_agent(agent, dest_root, use_global, dry_run, force):
 
     try:
         if spec.get("mode") == "skill":
+            files_to_copy = []
             top_files = ["SKILL.md"]
             if agent == "codex":
                 top_files.append(os.path.join("agents", "openai.yaml"))
+
             for sub in top_files:
                 parent_rel = os.path.dirname(sub)
-                if parent_rel and _is_reparse_point(os.path.join(SKILL_ROOT, parent_rel)):
-                    raise ValueError(f"refusing symlink source directory: {os.path.join(SKILL_ROOT, parent_rel)}")
+                if parent_rel:
+                    parent = os.path.join(SKILL_ROOT, parent_rel)
+                    if _is_reparse_point(parent):
+                        raise ValueError(f"refusing symlink source directory: {parent}")
                 sf = os.path.join(SKILL_ROOT, sub)
                 if _is_reparse_point(sf):
                     raise ValueError(f"refusing symlink source file: {sf}")
-                copy_file(sf, os.path.join(target_dir, sub), dry_run, force, target_real)
+                files_to_copy.append((sf, os.path.join(target_dir, sub)))
+
             for folder in ("references", "scripts"):
                 src_sub = os.path.join(SKILL_ROOT, folder)
                 if _is_reparse_point(src_sub):
@@ -177,9 +182,11 @@ def install_for_agent(agent, dest_root, use_global, dry_run, force):
                         if _is_reparse_point(sf):
                             raise ValueError(f"refusing symlink source file: {sf}")
                         dst = os.path.join(target_dir, folder, fn) if rel_sub == "." else os.path.join(target_dir, folder, rel_sub, fn)
-                        copy_file(sf, dst, dry_run, force, target_real)
-            return 0
+                        files_to_copy.append((sf, dst))
 
+            for sf, dst in files_to_copy:
+                copy_file(sf, dst, dry_run, force, target_real)
+            return 0
         src_dir = spec["src"]
         if not os.path.isdir(src_dir):
             print(f"error: missing source commands dir {src_dir}", file=sys.stderr)
