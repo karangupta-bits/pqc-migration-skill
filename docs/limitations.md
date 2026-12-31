@@ -5,7 +5,7 @@ description: Plain-English gaps, v1.1.0 caveats, exact CLI and rules reference, 
 
 # Limitations, Reference & Standards
 
-Applies to **`v1.1.0`** (`origin/main`, `de6989c`, `SKILL_VERSION = "1.1.0"`). Treat `v1.1.0` as an early release until Stage 4 blind unseen-repo agent validation completes (see [Benchmarks & Pilot Design](benchmarks.md)).
+Applies to **`v1.1.0`** (`origin/main`, `SKILL_VERSION = "1.1.0"`). Treat `v1.1.0` as an early release until Stage 4 blind unseen-repo agent validation completes (see [Benchmarks & Pilot Design](benchmarks.md)).
 
 ## What this tool does NOT catch
 
