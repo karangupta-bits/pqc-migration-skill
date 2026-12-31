@@ -261,11 +261,11 @@ jobs:
                   extra = "".join(f"\n- Note: {w}" for w in mismatch_warnings)
                   lines = [
                       MARKER,
-                      "### 👋 WOCS Check — Quick Confirmation Needed",
-                      f"\nThanks for opening this PR, @{author}! It touches a **WOCS 2026** issue ({refs}), and your account isn't verified for WOCS yet.",
-                      f"\n- **In WOCS?** Register at {REGISTER_URL} and reply below. A maintainer will run `/approve @{author}` to verify you and sync labels for leaderboard credit.",
-                      f"- **Not in WOCS?** No problem — you're still welcome! A maintainer can review this as a regular PR (no WOCS points). Next time, browse open unassigned [non-`wocs` issues]({NON_WOCS_URL}) (some issues are marked `needs-maintainer-benchmark`).",
-                      f"\n_Maintainer: auto-copying `wocs`/level labels is held until verified — reply `/approve @{author}` if eligible, or add `non-wocs` to review as a regular PR._{extra}",
+                      "### 👋 Quick WOCS Check",
+                      f"\nThanks for opening this PR, @{author}! It is linked to a **WOCS 2026** issue ({refs}), and we haven't verified you yet.",
+                      f"\n- **In WOCS?** Register at {REGISTER_URL} and reply here with a **screenshot of your registration confirmation** (please blur your email or personal info). Once verified, we will add the `wocs` and level labels so your points count.",
+                      f"- **Not in WOCS?** No problem, you're still welcome! We can review this as a regular PR (no WOCS points). Next time, pick any open unassigned [non-`wocs` issue]({NON_WOCS_URL}).",
+                      f"\n_Maintainer: labels are paused until verified — reply `/approve @{author}` to approve, or add `non-wocs` to review as a regular PR._{extra}",
                   ]
                   upsert_comment(pr_number, "\n".join(lines))
                   return "unverified"

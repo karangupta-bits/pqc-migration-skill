@@ -61,7 +61,10 @@ class TestIssueLimitHybridWocs(unittest.TestCase):
         self.assertEqual(mod.parse_command("/approve @a--b"), ("approve_invalid", None))
         self.assertEqual(mod.parse_command("/approve @bad_name!"), ("approve_invalid", None))
         self.assertEqual(mod.parse_command("/approve @foo[bot]"), ("approve_invalid", None))
-        self.assertEqual(mod.parse_command("/claim\nextra text"), (None, None))
+        self.assertEqual(mod.parse_command("/claim\nHi, I'd like to work on this using stdlib."), ("claim", None))
+        self.assertEqual(mod.parse_command("/assign\r\nMy planned approach: ..."), ("claim", None))
+        self.assertEqual(mod.parse_command("/claim extra same line"), (None, None))
+        self.assertEqual(mod.parse_command("/approve @alex-dev\nextra line"), (None, None))
         self.assertEqual(mod.parse_command("can I /claim this?"), (None, None))
 
     def test_registry_parse_and_format(self):
@@ -99,6 +102,9 @@ class TestIssueLimitHybridWocs(unittest.TestCase):
         comment_posts = [c[2]["body"] for c in calls if c[0] == "POST" and c[1].endswith("/comments")]
         self.assertEqual(len(comment_posts), 1)
         self.assertIn("/approve @newbie", comment_posts[0])
+        self.assertIn("screenshot of your registration confirmation", comment_posts[0])
+        self.assertIn("blur your email", comment_posts[0])
+        self.assertIn("One-time check only", comment_posts[0])
         self.assertIn("-label%3Awocs+no%3Aassignee", comment_posts[0])
 
     def test_spoofed_pending_marker_ignored_and_bot_marker_deduped(self):
@@ -294,6 +300,9 @@ class TestWocsPrGuard(unittest.TestCase):
         body = [c[2]["body"] for c in calls if c[0] == "POST" and c[1].endswith("/415/comments")][0]
         self.assertIn("https://woc.codesocial.tech", body)
         self.assertIn("-label%3Awocs+no%3Aassignee", body)
+        self.assertIn("screenshot of your registration confirmation", body)
+        self.assertIn("blur your email", body)
+        self.assertIn("labels are paused until verified", body)
         self.assertIn("/approve @wakashegepromax", body)
 
     def test_verified_pr_auto_copies_wocs_and_level_label(self):
