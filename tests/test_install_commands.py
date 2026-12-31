@@ -250,5 +250,106 @@ class TestInstallCommands(unittest.TestCase):
                 self.assertEqual(rc, 2)
 
 
+    def _create_test_skill_source(self, root):
+        os.makedirs(os.path.join(root, "agents"))
+        os.makedirs(os.path.join(root, "references", ".pytest_cache"))
+        os.makedirs(os.path.join(root, "references", "__pycache__"))
+        os.makedirs(os.path.join(root, "references", "nested-test-dir"))
+        os.makedirs(os.path.join(root, "scripts"))
+
+        files = {
+            "SKILL.md": "test skill",
+            os.path.join("agents", "openai.yaml"): "test agent",
+            os.path.join("references", "keep.txt"): "keep",
+            os.path.join("references", ".DS_Store"): "skip",
+            os.path.join("references", "Thumbs.db"): "skip",
+            os.path.join("references", "ignored.pyc"): "skip",
+            os.path.join("references", ".pytest_cache", "cache.txt"): "skip",
+            os.path.join("references", "__pycache__", "cache.pyc"): "skip",
+            os.path.join("scripts", "keep.py"): "keep",
+        }
+        for relative, content in files.items():
+            file_path = os.path.join(root, relative)
+            with open(file_path, "w", encoding="utf-8") as stream:
+                stream.write(content)
+
+    def test_skill_source_directories_reparse_points_rejected(self):
+        from unittest import mock
+
+        for folder in ("references", "scripts"):
+            with self.subTest(folder=folder), tempfile.TemporaryDirectory() as src:
+                self._create_test_skill_source(src)
+                source_dir = os.path.join(src, folder)
+                with tempfile.TemporaryDirectory() as dest:
+                    with mock.patch.object(install_commands, "SKILL_ROOT", src):
+                        with mock.patch.object(
+                            install_commands,
+                            "_is_reparse_point",
+                            side_effect=lambda p, target=source_dir: (
+                                os.path.normcase(os.path.normpath(p))
+                                == os.path.normcase(os.path.normpath(target))
+                            ),
+                        ):
+                            rc = install_commands.install_for_agent(
+                                "codex", dest, use_global=False,
+                                dry_run=True, force=False
+                            )
+                    self.assertEqual(rc, 2)
+
+    def test_nested_skill_source_directory_reparse_point_rejected(self):
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as src:
+            self._create_test_skill_source(src)
+            nested_dir = os.path.join(src, "references", "nested-test-dir")
+            with tempfile.TemporaryDirectory() as dest:
+                with mock.patch.object(install_commands, "SKILL_ROOT", src):
+                    with mock.patch.object(
+                        install_commands,
+                        "_is_reparse_point",
+                        side_effect=lambda p: (
+                            os.path.normcase(os.path.normpath(p))
+                            == os.path.normcase(os.path.normpath(nested_dir))
+                        ),
+                    ):
+                        rc = install_commands.install_for_agent(
+                            "codex", dest, use_global=False,
+                            dry_run=True, force=False
+                        )
+                self.assertEqual(rc, 2)
+
+    def test_os_and_cache_files_and_directories_skipped(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as src:
+            self._create_test_skill_source(src)
+            with tempfile.TemporaryDirectory() as dest:
+                with mock.patch.object(install_commands, "SKILL_ROOT", src):
+                    rc = install_commands.install_for_agent(
+                        "codex", dest, use_global=False,
+                        dry_run=False, force=False
+                    )
+
+                self.assertEqual(rc, 0)
+                installed = os.path.join(
+                    dest, ".codex", "skills", "pqc-migration"
+                )
+                self.assertTrue(os.path.isfile(
+                    os.path.join(installed, "references", "keep.txt")
+                ))
+                self.assertTrue(os.path.isfile(
+                    os.path.join(installed, "scripts", "keep.py")
+                ))
+
+                for folder in (".pytest_cache", "__pycache__"):
+                    self.assertFalse(os.path.exists(
+                        os.path.join(installed, "references", folder)
+                    ))
+
+                for filename in (".DS_Store", "Thumbs.db", "ignored.pyc"):
+                    self.assertFalse(os.path.exists(
+                        os.path.join(installed, "references", filename)
+                    ))
+
+
 if __name__ == "__main__":
     unittest.main()

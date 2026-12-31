@@ -157,11 +157,21 @@ def install_for_agent(agent, dest_root, use_global, dry_run, force):
                 copy_file(sf, os.path.join(target_dir, sub), dry_run, force, target_real)
             for folder in ("references", "scripts"):
                 src_sub = os.path.join(SKILL_ROOT, folder)
+                if _is_reparse_point(src_sub):
+                    raise ValueError(f"refusing symlink source directory: {src_sub}")
                 for dirpath, dirnames, filenames in os.walk(src_sub):
-                    dirnames[:] = sorted(d for d in dirnames if d != "__pycache__")
+                    safe_dirnames = []
+                    for dirname in sorted(dirnames):
+                        if dirname in ("__pycache__", ".pytest_cache"):
+                            continue
+                        child_dir = os.path.join(dirpath, dirname)
+                        if _is_reparse_point(child_dir):
+                            raise ValueError(f"refusing symlink source directory: {child_dir}")
+                        safe_dirnames.append(dirname)
+                    dirnames[:] = safe_dirnames
                     rel_sub = os.path.relpath(dirpath, src_sub)
                     for fn in sorted(filenames):
-                        if fn.endswith(".pyc"):
+                        if fn.endswith(".pyc") or fn in (".DS_Store", "Thumbs.db"):
                             continue
                         sf = os.path.join(dirpath, fn)
                         if _is_reparse_point(sf):
