@@ -127,6 +127,20 @@ class TestSummarizeTlsLogs(unittest.TestCase):
         self.assertNotIn("evil", rendered)
         self.assertNotIn("/private/api/path", rendered)
 
+    def test_auto_format_ffdhe_classification_and_uppercase_hex(self):
+        self.assertEqual(
+            summarize_tls_logs.extract_group("tls_group: 0x0103", fmt="auto"),
+            "ffdhe6144",
+        )
+        self.assertEqual(
+            summarize_tls_logs.classify_group("ffdhe6144"),
+            "classical",
+        )
+        self.assertEqual(
+            summarize_tls_logs.extract_group("tls_group: 0X0103", fmt="nginx"),
+            "ffdhe6144",
+        )
+
     def test_cli_json_symlink_binary_max_bytes_and_empty_file(self):
         with tempfile.TemporaryDirectory() as d:
             empty_path = os.path.join(d, "empty.log")
