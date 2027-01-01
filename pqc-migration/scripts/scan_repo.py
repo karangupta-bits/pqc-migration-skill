@@ -1868,6 +1868,7 @@ def main():
     output_mode.add_argument("--sarif", action="store_true", help="output SARIF 2.1.0 JSON instead of markdown")
     output_mode.add_argument("--cbom", action="store_true", help="output CycloneDX 1.6 CBOM JSON instead of markdown")
     output_mode.add_argument("--graph", action="store_true", help="output cryptographic dependency graph and risk scores")
+    output_mode.add_argument("--html", action="store_true", help="output standalone offline HTML report instead of markdown")
     ap.add_argument("--graph-format", choices=["json", "mermaid"], default="json",
                     help="format for --graph output (default: json)")
     ap.add_argument("--max-per-rule", type=int, default=None,
@@ -1883,6 +1884,7 @@ def main():
     ap.add_argument("--cbom-out", help="write CycloneDX 1.6 CBOM JSON to PATH in the same scan pass")
     ap.add_argument("--graph-out", help="write dependency graph JSON/Mermaid to PATH in the same scan pass")
     ap.add_argument("--sarif-out", help="write SARIF 2.1.0 JSON to PATH in the same scan pass")
+    ap.add_argument("--html-out", help="write standalone offline HTML report to PATH in the same scan pass")
     args = ap.parse_args()
 
     if args.max_per_rule is not None and args.max_per_rule <= 0:
@@ -1924,6 +1926,7 @@ def main():
     hit_snippets = {}
     want_cbom = bool(args.cbom or args.cbom_out)
     want_graph = bool(args.graph or args.graph_out)
+    want_html = bool(args.html or args.html_out)
     want_inventory = want_cbom or want_graph
     collected_lockfiles = [] if want_inventory else None
     python_edges = {} if want_graph else None
@@ -1978,11 +1981,21 @@ def main():
 
     scripts_dir = os.path.dirname(os.path.abspath(__file__))
     lockfile_deps = None
-    if want_inventory:
+    if want_inventory or want_html:
         if scripts_dir not in sys.path:
             sys.path.insert(0, scripts_dir)
+    if want_inventory:
         import cbom
         lockfile_deps = cbom.extract_lockfile_deps(root, SKIP_DIRS, lockfiles=collected_lockfiles)
+    html_output = None
+    if want_html:
+        import html_report
+        html_output = html_report.render_html(
+            findings, n, repo_root=root, skill_version=SKILL_VERSION,
+            pqcignore_hits=pqcignore_hits, is_repo_local=is_repo_local,
+            long_line_skips=long_line_skips, max_line_len=MAX_LINE_LEN,
+            skipped_counts=skipped_counts,
+        )
 
     if args.json_out:
         if not _write_out(args.json_out, json.dumps(_build_json_payload(), indent=2)):
@@ -2001,6 +2014,9 @@ def main():
             graph.render_mermaid(g_out) if args.graph_format == "mermaid" else json.dumps(g_out, indent=2),
         ):
             return 2
+    if args.html_out:
+        if not _write_out(args.html_out, html_output):
+            return 2
 
     if args.json:
         print(json.dumps(_build_json_payload(), indent=2))
@@ -2015,6 +2031,8 @@ def main():
             print(graph.render_mermaid(graph_data))
         else:
             print(json.dumps(graph_data, indent=2))
+    elif args.html:
+        print(html_output, end="")
     elif args.full:
         print(render_markdown(findings, n, args.max_per_rule, pqcignore_hits, is_repo_local, long_line_skips, skipped_counts))
     else:
